@@ -1,5 +1,6 @@
 import type { EnrichmentResult } from './services/LocationEnricherService';
 import type { CoverageStatistics } from './types';
+import type { Location } from './entities/Location';
 
 /**
  * Output formatters for console and file reports
@@ -12,7 +13,7 @@ export class OutputFormatter {
 		console.info('\n📊 COVERAGE ANALYSIS:');
 		console.info('┌─────────────────────────────────┬─────────────┐');
 		console.info(
-			`│ New coverage locations           │ ${stats.newCount.toLocaleString().padStart(11)} │`
+			`│ New coverage locations          │ ${stats.newCount.toLocaleString().padStart(11)} │`
 		);
 		console.info(
 			`│ Current coverage locations      │ ${stats.currentCount.toLocaleString().padStart(11)} │`
@@ -35,14 +36,42 @@ export class OutputFormatter {
 	/**
 	 * Print blacklist filtering result
 	 */
-	static printBlacklistResult(removed: string[], total: number): void {
+	static printBlacklistResult(removed: Location[], total: number): void {
 		if (removed.length > 0) {
-			const preview = removed.slice(0, 5).join(', ');
-			const suffix = removed.length > 5 ? ` and ${removed.length - 5} more` : '';
-			console.info(`❌ Found ${removed.length} blacklisted postcode(s): ${preview}${suffix}`);
+			console.info(`\n❌ Found ${removed.length} blacklisted postcodes:\n`);
+			console.info('┌──────────┬──────────────────────────────┬──────────────────────────────┐');
+			console.info('│ CP       │ Ciudad                       │ Provincia                   │');
+			console.info('├──────────┼──────────────────────────────┼──────────────────────────────┤');
+			for (const loc of removed) {
+				const city = (loc.city || 'Unknown').padEnd(28).slice(0, 28);
+				const state = (loc.state || 'Unknown').padEnd(28).slice(0, 28);
+				console.info(`│ ${loc.postcode} │ ${city} │ ${state} │`);
+			}
+			console.info('└──────────┴──────────────────────────────┴──────────────────────────────┘\n');
 		}
 		console.info(
 			`✅ Filtered out ${removed.length.toLocaleString()} blacklisted postcodes from ${total.toLocaleString()} total`
+		);
+	}
+
+	/**
+	 * Print non-peninsula filtering result
+	 */
+	static printNonPeninsulaResult(removed: Location[], total: number): void {
+		if (removed.length > 0) {
+			console.info(`\n🌍 Found ${removed.length} non-peninsula postcodes:\n`);
+			console.info('┌──────────┬──────────────────────────────┬──────────────────────────────┐');
+			console.info('│ CP       │ Ciudad                       │ Provincia                   │');
+			console.info('├──────────┼──────────────────────────────┼──────────────────────────────┤');
+			for (const loc of removed) {
+				const city = (loc.city || 'Unknown').padEnd(28).slice(0, 28);
+				const state = (loc.state || 'Unknown').padEnd(28).slice(0, 28);
+				console.info(`│ ${loc.postcode} │ ${city} │ ${state} │`);
+			}
+			console.info('└──────────┴──────────────────────────────┴──────────────────────────────┘\n');
+		}
+		console.info(
+			`✅ Filtered out ${removed.length.toLocaleString()} non-peninsula postcodes from ${total.toLocaleString()} total`
 		);
 	}
 
@@ -68,7 +97,7 @@ export class OutputFormatter {
 	 */
 	static printHeader(): void {
 		console.info(`\n${'='.repeat(60)}`);
-		console.info('🚀 PAACK COVERAGE UPDATER v2.0 (Refactored)');
+		console.info('🚀 PAACK COVERAGE UPDATER');
 		console.info('='.repeat(60));
 		console.info(`📅 Started at: ${new Date().toLocaleString()}`);
 		console.info(`${'='.repeat(60)}\n`);

@@ -83,8 +83,19 @@ export class CoverageAnalysisService {
 	/**
 	 * Filter locations by blocked postcodes
 	 */
-	filterByBlocked(locations: Location[]): Location[] {
-		return locations.filter((location) => !this.blockedPostcodes.has(location.postcode));
+	filterByBlocked(locations: Location[]): { filtered: Location[]; removed: Location[] } {
+		const filtered: Location[] = [];
+		const removed: Location[] = [];
+
+		for (const location of locations) {
+			if (this.blockedPostcodes.has(location.postcode)) {
+				removed.push(location);
+			} else {
+				filtered.push(location);
+			}
+		}
+
+		return { filtered, removed };
 	}
 
 	/**
