@@ -3,6 +3,12 @@ export interface SqlFile {
 	content: string;
 }
 
+export interface UploadedFile {
+	name: string;
+	size: number;
+	type: string;
+}
+
 export interface Summary {
 	currentCount: number;
 	newCount: number;

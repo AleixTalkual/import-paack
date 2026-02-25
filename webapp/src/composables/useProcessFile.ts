@@ -1,6 +1,6 @@
 import { type ComputedRef, computed, type Ref, ref } from 'vue';
 import { apiService } from '@/services/api';
-import type { File, ProcessData, ProcessResult, SqlFile } from '@/types';
+import type { ProcessData, ProcessResult, SqlFile } from '@/types';
 
 export interface UseProcessFileReturn {
 	// State
