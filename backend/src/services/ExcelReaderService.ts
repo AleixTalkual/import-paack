@@ -20,6 +20,18 @@ export class ExcelReaderService {
 	}
 
 	/**
+	 * Read Excel from buffer and convert to RawLocation array
+	 */
+	async readFromBuffer(buffer: ArrayBuffer): Promise<RawLocation[]> {
+		const workbook = XLSX.read(buffer, { type: 'array' });
+		const sheetName = workbook.SheetNames[0];
+		const worksheet = workbook.Sheets[sheetName];
+		const data = XLSX.utils.sheet_to_json<ExcelRow>(worksheet);
+
+		return data.map((row) => this.convertToRawLocation(row));
+	}
+
+	/**
 	 * Convert Excel row to internal RawLocation format
 	 */
 	private convertToRawLocation(row: ExcelRow): RawLocation {

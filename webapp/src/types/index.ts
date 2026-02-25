@@ -1,0 +1,28 @@
+export interface SqlFile {
+	name: string;
+	content: string;
+}
+
+export interface Summary {
+	currentCount: number;
+	newCount: number;
+	toAdd: number;
+	toRemove: number;
+	toUpdate: number;
+}
+
+export interface ProcessData {
+	summary: Summary;
+	files: SqlFile[];
+}
+
+export interface ProcessResult {
+	success: boolean;
+	data?: ProcessData;
+	error?: string;
+}
+
+export interface FileState {
+	file: File | null;
+	isDragging: boolean;
+}

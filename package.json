@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run --watch app.ts",
+    "dev": "bun run --watch backend/app.ts",
+    "api": "bun run backend/api/server.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write ."
