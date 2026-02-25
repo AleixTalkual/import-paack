@@ -3,6 +3,7 @@
  */
 
 // Paack blacklisted postcodes - these should be ignored
+/*
 export const PAACK_BLACKLISTED_POSTCODES = new Set([
 	'25230',
 	'25182',
@@ -92,6 +93,9 @@ export const PAACK_BLACKLISTED_POSTCODES = new Set([
 	'25133',
 	'25245',
 ]);
+*/
+
+export const PAACK_BLACKLISTED_POSTCODES = new Set([]);
 
 export interface AppConfig {
 	workPath: string;
@@ -104,9 +108,9 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
 	workPath: './data/coverage-paack',
-	excelFilePath: './data/Cambios_cobertura_Talkual.xlsx',
+	excelFilePath: './data/Cobertura_actualizada_Paack_x_Talkual_2026.xlsx',
 	blockedCoveragesFile: 'blocked-coverage.json',
-	currentCoverageFile: 'current-coverage-2025-10-08.json',
-	outputDir: './sql/coverage-paack/2025-10-08',
-	correosDataPath: '/home/aleix/Documents/playground/dev/data/all-locations-correos.json',
+	currentCoverageFile: 'current-coverage.json',
+	outputDir: './sql/coverage-paack',
+	correosDataPath: './data/correos/all-locations-correos.json',
 };
