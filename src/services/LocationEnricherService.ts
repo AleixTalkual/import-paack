@@ -1,4 +1,4 @@
-import { importJSONFromFile } from '../../utils';
+import { importJSONFromFile, importJSONFromFileOrDefault } from '../../utils';
 import { Location } from '../entities/Location';
 import type { CorreosLocation } from '../types';
 
@@ -9,10 +9,12 @@ import type { CorreosLocation } from '../types';
  */
 export class LocationEnricherService {
 	private readonly correosDataPath: string;
+	private readonly additionalDataPath: string;
 	private locationMap: Map<string, { city: string; state: string; ccaa?: string }> | null = null;
 
-	constructor(correosDataPath: string) {
+	constructor(correosDataPath: string, additionalDataPath?: string) {
 		this.correosDataPath = correosDataPath;
+		this.additionalDataPath = additionalDataPath || './data/correos/baleares.json';
 	}
 
 	/**
@@ -23,6 +25,16 @@ export class LocationEnricherService {
 
 		this.locationMap = new Map();
 		for (const location of correosLocations) {
+			this.locationMap.set(location.postcode, {
+				city: location.city,
+				state: location.state,
+				ccaa: location.ccaa || location.state,
+			});
+		}
+
+		// Load additional data (Balearic Islands, etc.)
+		const additionalLocations = await importJSONFromFileOrDefault<CorreosLocation[]>(this.additionalDataPath, []);
+		for (const location of additionalLocations) {
 			this.locationMap.set(location.postcode, {
 				city: location.city,
 				state: location.state,
