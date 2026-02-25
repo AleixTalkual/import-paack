@@ -1,4 +1,4 @@
-import { createDirectoryIfNotExists, importJSONFromFile, writeJSONToFile } from './utils'
+import { createDirectoryIfNotExists, getCurrentDate, importJSONFromFileOrDefault, writeJSONToFile } from './utils'
 import {
   Location,
   ExcelReaderService,
@@ -22,13 +22,14 @@ const main = async () => {
   OutputFormatter.printHeader()
 
   // Configuration
+  const currentDate = getCurrentDate()
   const config: AppConfig = {
     workPath: './data/coverage-paack',
     excelFilePath: './data/Cobertura_actualizada_Paack_x_Talkual_2026.xlsx',
     blockedCoveragesFile: 'blocked-coverage.json',
-    currentCoverageFile: 'current-coverage-2025-10-08.json',
-    outputDir: './sql/coverage-paack/2025-10-08',
-    correosDataPath: '/home/aleix/Documents/playground/dev/data/all-locations-correos.json'
+    currentCoverageFile: 'current-coverage.json',
+    outputDir: `./sql/coverage-paack/${currentDate}`,
+    correosDataPath: './data/correos/all-locations-correos.json'
   }
 
   // Initialize services
@@ -49,48 +50,56 @@ const main = async () => {
   const beforeBlacklist = locations.length
   const blacklistResult = locations.filter(loc => !PAACK_BLACKLISTED_POSTCODES.has(loc.postcode))
   OutputFormatter.printBlacklistResult(
-    locations.filter(loc => PAACK_BLACKLISTED_POSTCODES.has(loc.postcode)).map(loc => loc.postcode),
+    locations.filter(loc => PAACK_BLACKLISTED_POSTCODES.has(loc.postcode)),
     beforeBlacklist
   )
 
   // STEP 3: Load blocked coverages
   logger.step(3, 'Loading blocked coverages')
-  const blockedCoverages = await importJSONFromFile<BlockedCoverage[]>(`${config.workPath}/${config.blockedCoveragesFile}`)
+  const blockedCoverages = await importJSONFromFileOrDefault<BlockedCoverage[]>(
+    `${config.workPath}/${config.blockedCoveragesFile}`,
+    [],
+    logger
+  )
   const analysisService = new CoverageAnalysisService(blockedCoverages)
   logger.success(`Loaded ${blockedCoverages.length.toLocaleString()} blocked postcodes`)
 
-  // STEP 4: Filter unreachable (non-peninsula) postcodes
-  logger.step(4, 'Filtering unreachable postcodes')
-  const { filtered: peninsulaLocations, removed: nonPeninsulaRemoved } = analysisService.filterNonPeninsula(blacklistResult)
-  logger.success(`Filtered out ${nonPeninsulaRemoved.length.toLocaleString()} non-peninsula postcodes`)
-
-  // STEP 5: Filter blocked postcodes
-  const beforeBlocked = peninsulaLocations.length
-  const filteredLocations = analysisService.filterByBlocked(peninsulaLocations)
-  const blockedCount = beforeBlocked - filteredLocations.length
-  if (blockedCount > 0) {
-    logger.warning(`Filtered out ${blockedCount} blocked postcodes`)
-  }
-
-  // STEP 6: Enrich with location data
-  logger.step(5, 'Enhancing with location data')
-  const enrichmentResult = await locationEnricher.enrich(filteredLocations)
+  // STEP 4: Enrich with location data (before filtering to show city/province)
+  logger.step(4, 'Enhancing with location data')
+  const enrichmentResult = await locationEnricher.enrich(blacklistResult)
   OutputFormatter.printEnrichmentResult(enrichmentResult)
+
+  // STEP 5: Filter unreachable (non-peninsula) postcodes
+  logger.step(5, 'Filtering unreachable postcodes')
+  const { filtered: peninsulaLocations, removed: nonPeninsulaRemoved } = analysisService.filterNonPeninsula(blacklistResult)
+  OutputFormatter.printNonPeninsulaResult(nonPeninsulaRemoved, blacklistResult.length)
+
+  // STEP 6: Filter blocked postcodes
+  const { filtered: blockedFiltered, removed: blockedRemoved } = analysisService.filterByBlocked(peninsulaLocations)
+  if (blockedRemoved.length > 0) {
+    const preview = blockedRemoved.slice(0, 10).map((loc) => `${loc.postcode} (${loc.city || 'Unknown'}, ${loc.state || 'Unknown'})`).join(', ')
+    const suffix = blockedRemoved.length > 10 ? `, ... and ${blockedRemoved.length - 10} more` : ''
+    logger.warning(`❌ Filtered out ${blockedRemoved.length} blocked postcodes: ${preview}${suffix}`)
+  }
 
   // STEP 7: Load current coverage
   logger.step(6, 'Loading current coverage')
-  const currentLocationsRaw = await importJSONFromFile<any[]>(`${config.workPath}/${config.currentCoverageFile}`)
+  const currentLocationsRaw = await importJSONFromFileOrDefault<any[]>(
+    `${config.workPath}/${config.currentCoverageFile}`,
+    [],
+    logger
+  )
   const currentLocations = currentLocationsRaw.map(data => Location.fromDb(data))
   logger.success(`Loaded ${currentLocations.length.toLocaleString()} current locations`)
 
   // Analysis
-  const diff = analysisService.analyze(currentLocations, filteredLocations)
-  const stats = analysisService.getStatistics(diff, currentLocations.length, filteredLocations.length)
+  const diff = analysisService.analyze(currentLocations, blockedFiltered)
+  const stats = analysisService.getStatistics(diff, currentLocations.length, blockedFiltered.length)
   OutputFormatter.printStatistics(stats)
 
-  // STEP 8: Create output directory
+  // STEP 8: Create output directory (clears existing)
   logger.step(7, 'Creating output directory')
-  await createDirectoryIfNotExists(config.outputDir)
+  await createDirectoryIfNotExists(config.outputDir, true)
   logger.success(`Output directory: ${config.outputDir}`)
 
   // STEP 9: Generate SQL and CSV files
