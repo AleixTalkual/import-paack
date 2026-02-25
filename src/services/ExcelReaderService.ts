@@ -16,7 +16,7 @@ export class ExcelReaderService {
 		const worksheet = workbook.Sheets[sheetName];
 		const data = XLSX.utils.sheet_to_json<ExcelRow>(worksheet);
 
-		return data.map(this.convertToRawLocation);
+		return data.map((row) => this.convertToRawLocation(row));
 	}
 
 	/**
@@ -32,7 +32,7 @@ export class ExcelReaderService {
 			Sábado: this.convertYesNo(row.Sábado),
 			Domingo: this.convertYesNo(row.Domingo),
 			Frecuencia: String(row.Frecuencia),
-			'Almacén destino': row['Almacén destino'] || '',
+			'Almacén destino': row.__EMPTY || '',
 		};
 	}
 

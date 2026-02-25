@@ -10,7 +10,7 @@ export interface ExcelRow {
 	Sábado: 'Y' | 'N' | string;
 	Domingo: 'Y' | 'N' | string;
 	Frecuencia: string | number;
-	'Almacén destino': string;
+	'__EMPTY'?: string; // Almacén destino column (renamed in updated Excel)
 }
 
 // Internal location format after Excel conversion
