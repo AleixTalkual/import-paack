@@ -8,22 +8,18 @@ interface Props {
 
 type Emits = (e: 'download', payload: { name: string; content: string }) => void;
 
-defineProps<Props>();
+const props = defineProps<Props>();
 const emit = defineEmits<Emits>();
 
-const expandedFiles = ref<Set<string>>(new Set());
+const activeTab = ref(0);
 const copiedFile = ref<string | null>(null);
 
-function toggleExpand(fileName: string) {
-	if (expandedFiles.value.has(fileName)) {
-		expandedFiles.value.delete(fileName);
-	} else {
-		expandedFiles.value.add(fileName);
-	}
+function selectTab(index: number) {
+	activeTab.value = index;
 }
 
-function isExpanded(fileName: string): boolean {
-	return expandedFiles.value.has(fileName);
+function getActiveFile(): SqlFile | undefined {
+	return props.files[activeTab.value];
 }
 
 function countLines(content: string): number {
@@ -68,19 +64,18 @@ function highlightSql(content: string): string {
 		.join('\n');
 }
 
-const previewContent = computed(() => {
-	return (content: string) => {
-		const lines = content.split('\n').slice(0, 15).join('\n');
-		return highlightSql(lines);
-	};
+const highlightedContent = computed(() => {
+	const file = getActiveFile();
+	if (!file) return '';
+	return highlightSql(file.content);
 });
 </script>
 
 <template>
 	<div class="file-list-container">
 		<div class="list-header">
-			<h2 class="title">Scripts SQL generados</h2>
-			<p class="subtitle"> {{ files.length }} {{ files.length === 1 ? 'archivo' : 'archivos' }} listos para ejecutar</p>
+			<h2 class="title">Scripts SQL</h2>
+			<p class="subtitle">{{ files.length }} {{ files.length === 1 ? 'archivo' : 'archivos' }} listo{{ files.length === 1 ? '' : 's' }}</p>
 		</div>
 
 		<div v-if="files.length === 0" class="no-files">
@@ -91,74 +86,59 @@ const previewContent = computed(() => {
 			<p>No hay cambios que generar</p>
 		</div>
 
-		<div v-else class="files">
-			<div
-				v-for="file in files"
-				:key="file.name"
-				class="file-item"
-			>
-				<!-- File Header -->
-				<div class="file-header" @click="toggleExpand(file.name)">
-					<div class="file-info">
-						<div class="file-icon">
-							<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-								<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-								<polyline points="14 2 14 8 20 8"></polyline>
-								<line x1="16" y1="13" x2="8" y2="13"></line>
-								<line x1="16" y1="17" x2="8" y2="17"></line>
-							</svg>
-						</div>
-						<div class="file-meta">
-							<span class="file-name">{{ file.name }}</span>
-							<span class="file-lines">{{ countLines(file.content) }} lineas</span>
-						</div>
-					</div>
-					<div class="file-actions">
+		<!-- Tabs Navigation -->
+		<div v-else class="tabs-container">
+			<div class="tabs-nav">
+				<button
+					v-for="(file, index) in files"
+					:key="file.name"
+					class="tab-btn"
+					:class="{ active: activeTab === index }"
+					@click="selectTab(index)"
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+						<polyline points="14 2 14 8 20 8"></polyline>
+					</svg>
+					<span class="tab-name">{{ file.name }}</span>
+				</button>
+			</div>
+
+			<!-- Code View -->
+			<div v-if="getActiveFile()" class="code-view">
+				<div class="code-toolbar">
+					<span class="file-info">{{ countLines(getActiveFile()!.content) }} lineas</span>
+					<div class="toolbar-actions">
 						<button
-							class="action-btn copy-btn"
-							:class="{ copied: copiedFile === file.name }"
-							@click.stop="handleCopy(file)"
-							:title="copiedFile === file.name ? 'Copiado!' : 'Copiar al portapapeles'"
+							class="toolbar-btn"
+							:class="{ copied: copiedFile === getActiveFile()?.name }"
+							@click="handleCopy(getActiveFile()!)"
 						>
-							<svg v-if="copiedFile === file.name" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+							<svg v-if="copiedFile === getActiveFile()?.name" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 								<polyline points="20 6 9 17 4 12"></polyline>
 							</svg>
 							<svg v-else xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 								<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
 								<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
 							</svg>
+							<span>{{ copiedFile === getActiveFile()?.name ? 'Copiado' : 'Copiar' }}</span>
 						</button>
 						<button
-							class="action-btn download-btn"
-							@click.stop="handleDownload(file)"
-							title="Descargar archivo"
+							class="toolbar-btn primary"
+							@click="handleDownload(getActiveFile()!)"
 						>
 							<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 								<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
 								<polyline points="7 10 12 15 17 10"></polyline>
 								<line x1="12" y1="15" x2="12" y2="3"></line>
 							</svg>
-						</button>
-						<button
-							class="action-btn expand-btn"
-							:class="{ expanded: isExpanded(file.name) }"
-							:title="isExpanded(file.name) ? 'Colapsar' : 'Expandir'"
-						>
-							<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-								<polyline points="6 9 12 15 18 9"></polyline>
-							</svg>
+							<span>Descargar</span>
 						</button>
 					</div>
 				</div>
 
-				<!-- Code Preview -->
-				<div v-if="isExpanded(file.name)" class="code-preview">
-					<div class="code-block">
-						<pre><code v-html="previewContent(file.content)"></code></pre>
-					</div>
-					<p v-if="countLines(file.content) > 15" class="more-lines">
-						... y {{ countLines(file.content) - 15 }} lineas mas
-					</p>
+				<div class="code-block">
+					<pre><code v-html="highlightedContent"></code></pre>
 				</div>
 			</div>
 		</div>
@@ -171,19 +151,19 @@ const previewContent = computed(() => {
 }
 
 .list-header {
-	margin-bottom: 1.5rem;
+	margin-bottom: 1.25rem;
 }
 
 .title {
 	color: var(--text-primary);
-	font-size: 1.25rem;
+	font-size: 1.125rem;
 	font-weight: 600;
-	margin-bottom: 0.25rem;
+	margin-bottom: 0.125rem;
 }
 
 .subtitle {
 	color: var(--text-secondary);
-	font-size: 0.9rem;
+	font-size: 0.85rem;
 }
 
 .no-files {
@@ -200,125 +180,127 @@ const previewContent = computed(() => {
 	margin-bottom: 1rem;
 }
 
-.files {
-	display: flex;
-	flex-direction: column;
-	gap: 1rem;
-}
-
-.file-item {
+/* Tabs */
+.tabs-container {
 	background: var(--bg-tertiary);
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius-md);
+	border: 1px solid var(--glass-border-subtle);
+	border-radius: var(--radius-lg);
 	overflow: hidden;
-	transition: all var(--transition-fast);
 }
 
-.file-item:hover {
-	border-color: var(--accent);
-}
-
-.file-header {
+.tabs-nav {
 	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: 1rem 1.25rem;
-	cursor: pointer;
+	background: var(--bg-elevated);
+	border-bottom: 1px solid var(--glass-border-subtle);
+	overflow-x: auto;
 }
 
-.file-info {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-}
-
-.file-icon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 36px;
-	height: 36px;
-	background: var(--accent-muted);
-	border-radius: var(--radius-sm);
-	color: var(--accent);
-}
-
-.file-meta {
-	display: flex;
-	flex-direction: column;
-}
-
-.file-name {
-	font-weight: 600;
-	font-size: 0.95rem;
-	color: var(--text-primary);
-	font-family: var(--font-mono);
-}
-
-.file-lines {
-	font-size: 0.8rem;
-	color: var(--text-muted);
-}
-
-.file-actions {
+.tab-btn {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
+	padding: 0.75rem 1rem;
+	background: none;
+	border: none;
+	color: var(--text-secondary);
+	font-size: 0.85rem;
+	cursor: pointer;
+	transition: all var(--transition-fast);
+	white-space: nowrap;
+	position: relative;
 }
 
-.action-btn {
+.tab-btn:hover {
+	color: var(--text-primary);
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.tab-btn.active {
+	color: var(--accent);
+	background: transparent;
+}
+
+.tab-btn.active::after {
+	content: '';
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: var(--accent);
+}
+
+.tab-name {
+	font-family: var(--font-mono);
+	font-size: 0.8rem;
+}
+
+/* Code View */
+.code-view {
+	padding: 0;
+}
+
+.code-toolbar {
 	display: flex;
 	align-items: center;
-	justify-content: center;
-	width: 32px;
-	height: 32px;
-	background: transparent;
-	border: 1px solid var(--glass-border);
+	justify-content: space-between;
+	padding: 0.75rem 1rem;
+	background: var(--bg-elevated);
+	border-bottom: 1px solid var(--glass-border-subtle);
+}
+
+.file-info {
+	color: var(--text-muted);
+	font-size: 0.8rem;
+}
+
+.toolbar-actions {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.toolbar-btn {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.5rem 0.75rem;
+	background: var(--bg-tertiary);
+	border: 1px solid var(--glass-border-subtle);
 	border-radius: var(--radius-sm);
 	color: var(--text-secondary);
+	font-size: 0.8rem;
 	cursor: pointer;
 	transition: all var(--transition-fast);
 }
 
-.action-btn:hover {
-	background: var(--bg-elevated);
+.toolbar-btn:hover {
+	background: var(--bg-secondary);
 	color: var(--text-primary);
 	border-color: var(--text-muted);
 }
 
-.copy-btn.copied {
+.toolbar-btn.copied {
 	background: var(--success);
 	border-color: var(--success);
 	color: white;
 }
 
-.download-btn:hover {
+.toolbar-btn.primary {
 	background: var(--accent);
 	border-color: var(--accent);
 	color: white;
 }
 
-.expand-btn {
-	transition: transform var(--transition-fast);
-}
-
-.expand-btn.expanded {
-	transform: rotate(180deg);
-}
-
-/* Code Preview */
-.code-preview {
-	border-top: 1px solid var(--glass-border);
-	padding: 1rem 1.25rem;
-	animation: slideDown 0.2s ease;
+.toolbar-btn.primary:hover {
+	background: var(--accent-hover);
 }
 
 .code-block {
-	background: var(--bg-primary);
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius-sm);
-	padding: 1rem;
+	background: #0a0a0a;
+	padding: 1rem 1.25rem;
 	overflow-x: auto;
+	max-height: 400px;
+	overflow-y: auto;
 }
 
 .code-block pre {
@@ -360,23 +342,29 @@ const previewContent = computed(() => {
 	display: block;
 }
 
-.more-lines {
-	text-align: center;
-	color: var(--text-muted);
-	font-size: 0.8rem;
-	margin-top: 0.75rem;
-	padding-top: 0.75rem;
-	border-top: 1px dashed var(--glass-border);
-}
-
-@keyframes slideDown {
-	from {
-		opacity: 0;
-		transform: translateY(-10px);
+/* Responsive */
+@media (max-width: 640px) {
+	.tabs-nav {
+		gap: 0;
 	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
+
+	.tab-btn {
+		padding: 0.625rem 0.875rem;
+	}
+
+	.code-toolbar {
+		flex-direction: column;
+		gap: 0.75rem;
+		align-items: stretch;
+	}
+
+	.toolbar-actions {
+		justify-content: stretch;
+	}
+
+	.toolbar-btn {
+		flex: 1;
+		justify-content: center;
 	}
 }
 </style>

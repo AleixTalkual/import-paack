@@ -25,50 +25,25 @@ const stats: Stat[] = [
 function formatNumber(num: number): string {
 	return num.toLocaleString();
 }
+
+function isZero(key: keyof Summary, summary: Summary): boolean {
+	return summary[key] === 0;
+}
 </script>
 
 <template>
 	<div class="results-summary">
-		<div class="summary-header">
-			<h2 class="title">Resumen del análisis</h2>
-			<p class="subtitle">Se han detectado los siguientes cambios en tu base de datos</p>
-		</div>
-
 		<div class="stats-grid">
 			<div
 				v-for="stat in stats"
 				:key="stat.key"
 				class="stat-card"
-				:class="`stat-${stat.color}`"
+				:class="[`stat-${stat.color}`, { 'is-zero': isZero(stat.key, summary) }]"
 			>
-				<div class="stat-icon">
-					<svg v-if="stat.color === 'success'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<line x1="12" y1="5" x2="12" y2="19"></line>
-						<line x1="5" y1="12" x2="19" y2="12"></line>
-					</svg>
-					<svg v-else-if="stat.color === 'error'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<line x1="5" y1="12" x2="19" y2="12"></line>
-					</svg>
-					<svg v-else-if="stat.color === 'warning'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<path d="M12 20h9"></path>
-						<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-					</svg>
-					<svg v-else-if="stat.color === 'accent'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-						<polyline points="14 2 14 8 20 8"></polyline>
-					</svg>
-					<svg v-else xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-						<line x1="3" y1="9" x2="21" y2="9"></line>
-						<line x1="9" y1="21" x2="9" y2="9"></line>
-					</svg>
-				</div>
-				<div class="stat-content">
-					<span class="stat-value">
-						{{ stat.prefix }}{{ formatNumber(summary[stat.key]) }}
-					</span>
-					<span class="stat-label">{{ stat.label }}</span>
-				</div>
+				<span class="stat-value">
+					{{ stat.prefix }}{{ formatNumber(summary[stat.key]) }}
+				</span>
+				<span class="stat-label">{{ stat.label }}</span>
 			</div>
 		</div>
 	</div>
@@ -79,91 +54,50 @@ function formatNumber(num: number): string {
 	width: 100%;
 }
 
-.summary-header {
-	margin-bottom: 1.5rem;
-}
-
-.title {
-	color: var(--text-primary);
-	font-size: 1.25rem;
-	font-weight: 600;
-	margin-bottom: 0.25rem;
-}
-
-.subtitle {
-	color: var(--text-secondary);
-	font-size: 0.9rem;
-}
-
+/* Minimal Data Ribbon - No borders */
 .stats-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-	gap: 1rem;
+	display: flex;
+	align-items: stretch;
+	gap: 0;
+	border-radius: var(--radius-lg);
+	overflow: hidden;
 }
 
 .stat-card {
+	flex: 1;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 1rem;
-	padding: 1rem 1.25rem;
-	background: var(--bg-tertiary);
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius-md);
+	justify-content: center;
+	gap: 0.25rem;
+	padding: 1.5rem 1rem;
 	transition: all var(--transition-fast);
+	position: relative;
+}
+
+.stat-card:not(:last-child)::after {
+	content: '';
+	position: absolute;
+	right: 0;
+	top: 25%;
+	height: 50%;
+	width: 1px;
+	background: var(--glass-border-subtle);
 }
 
 .stat-card:hover {
-	transform: translateY(-2px);
-	box-shadow: var(--shadow-md);
+	background: var(--bg-tertiary);
 }
 
-.stat-icon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 40px;
-	height: 40px;
-	border-radius: var(--radius-sm);
-	flex-shrink: 0;
-}
-
-.stat-default .stat-icon {
-	background: var(--bg-elevated);
-	color: var(--text-secondary);
-}
-
-.stat-accent .stat-icon {
-	background: var(--accent-muted);
-	color: var(--accent);
-}
-
-.stat-success .stat-icon {
-	background: rgba(34, 197, 94, 0.15);
-	color: var(--success);
-}
-
-.stat-error .stat-icon {
-	background: rgba(239, 68, 68, 0.15);
-	color: var(--error);
-}
-
-.stat-warning .stat-icon {
-	background: rgba(245, 158, 11, 0.15);
-	color: var(--warning);
-}
-
-.stat-content {
-	display: flex;
-	flex-direction: column;
-}
-
+/* Hero Numbers */
 .stat-value {
 	display: block;
-	font-size: 1.5rem;
-	font-weight: 700;
+	font-size: 2rem;
+	font-weight: 600;
 	font-family: var(--font-mono);
 	color: var(--text-primary);
-	line-height: 1.2;
+	line-height: 1.1;
+	letter-spacing: -0.02em;
 }
 
 .stat-default .stat-value {
@@ -186,10 +120,41 @@ function formatNumber(num: number): string {
 	color: var(--warning);
 }
 
+/* Zero state - muted gray */
+.stat-card.is-zero .stat-value,
+.stat-card.is-zero .stat-label {
+	color: var(--text-muted);
+	opacity: 0.5;
+}
+
 .stat-label {
 	display: block;
-	font-size: 0.8rem;
+	font-size: 0.75rem;
 	color: var(--text-secondary);
-	margin-top: 0.15rem;
+	font-weight: 500;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+	.stats-grid {
+		flex-direction: column;
+		gap: 1px;
+		background: var(--bg-tertiary);
+	}
+
+	.stat-card:not(:last-child)::after {
+		display: none;
+	}
+
+	.stat-card {
+		background: var(--bg-console-surface);
+		padding: 1.25rem;
+	}
+
+	.stat-value {
+		font-size: 1.75rem;
+	}
 }
 </style>

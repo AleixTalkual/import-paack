@@ -112,5 +112,5 @@ export const DEFAULT_CONFIG: AppConfig = {
 	blockedCoveragesFile: 'blocked-coverage.json',
 	currentCoverageFile: 'current-coverage.json',
 	outputDir: './sql/coverage-paack',
-	correosDataPath: './data/correos/all-locations-correos.json',
+	correosDataPath: './data/all-locations.json',
 };

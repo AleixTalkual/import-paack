@@ -41,9 +41,10 @@ export class SQLGenerator {
 			.map((loc) => {
 				const city = escapeSQLString(loc.city) || 'Unknown';
 				const state = loc.state || 'Unknown';
+				const timeSlot = null;
 				return (
 					`insert into locations (postcode, city, state, country, coverage, "timeSlot")` +
-					` values ('${loc.postcode}', '${city}', '${state}', 'ES', '${this.coverage}', '6h');`
+					` values ('${loc.postcode}', '${city}', '${state}', 'ES', '${this.coverage}', ${timeSlot});`
 				);
 			})
 			.join('\n');

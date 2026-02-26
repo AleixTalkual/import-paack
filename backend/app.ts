@@ -29,7 +29,7 @@ const main = async () => {
     blockedCoveragesFile: 'blocked-coverage.json',
     currentCoverageFile: 'current-coverage.json',
     outputDir: `./sql/coverage-paack/${currentDate}`,
-    correosDataPath: './data/correos/all-locations-correos.json'
+    correosDataPath: './data/all-locations.json'
   }
 
   // Initialize services
