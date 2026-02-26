@@ -10,36 +10,84 @@ import type { CorreosLocation } from '../types';
 export class LocationEnricherService {
 	private readonly correosDataPath: string;
 	private readonly additionalDataPath: string;
+	private readonly unavailablePostcodesPath: string;
 	private locationMap: Map<string, { city: string; state: string; ccaa?: string }> | null = null;
 
-	constructor(correosDataPath: string, additionalDataPath?: string) {
+	constructor(correosDataPath: string, additionalDataPath?: string, unavailablePostcodesPath?: string) {
 		this.correosDataPath = correosDataPath;
-		this.additionalDataPath = additionalDataPath || './data/correos/baleares.json';
+		this.additionalDataPath = additionalDataPath || './data/all-locations.json';
+		this.unavailablePostcodesPath = unavailablePostcodesPath || './data/postcodes-no-available.json';
 	}
 
 	/**
 	 * Load and build location map from correos data
 	 */
 	private async loadCorreosData(): Promise<void> {
-		const correosLocations = await importJSONFromFile<CorreosLocation[]>(this.correosDataPath);
+		const correosLocations = await importJSONFromFile<CorreosLocation[] | Record<string, CorreosLocation[]>>(this.correosDataPath);
 
 		this.locationMap = new Map();
-		for (const location of correosLocations) {
-			this.locationMap.set(location.postcode, {
-				city: location.city,
-				state: location.state,
-				ccaa: location.ccaa || location.state,
-			});
+
+		// Handle both array format and object with SQL query key format
+		let locationsArray: CorreosLocation[];
+		if (Array.isArray(correosLocations)) {
+			locationsArray = correosLocations;
+		} else {
+			// Object format: { "select * from locations ...": [...] }
+			const keys = Object.keys(correosLocations);
+			const firstKey = keys[0];
+			if (firstKey !== undefined && correosLocations[firstKey] !== undefined) {
+				locationsArray = correosLocations[firstKey];
+			} else {
+				locationsArray = [];
+			}
 		}
 
-		// Load additional data (Balearic Islands, etc.)
-		const additionalLocations = await importJSONFromFileOrDefault<CorreosLocation[]>(this.additionalDataPath, []);
-		for (const location of additionalLocations) {
-			this.locationMap.set(location.postcode, {
-				city: location.city,
-				state: location.state,
-				ccaa: location.ccaa || location.state,
-			});
+		for (const location of locationsArray) {
+			// Skip duplicates - keep first occurrence
+			if (!this.locationMap.has(location.postcode)) {
+				this.locationMap.set(location.postcode, {
+					city: location.city,
+					state: location.state,
+					ccaa: location.ccaa || location.state,
+				});
+			}
+		}
+
+		// Load additional data (all-locations.json or otros)
+		const additionalLocations = await importJSONFromFileOrDefault<CorreosLocation[] | Record<string, CorreosLocation[]>>(this.additionalDataPath, []);
+
+		let additionalArray: CorreosLocation[];
+		if (Array.isArray(additionalLocations)) {
+			additionalArray = additionalLocations;
+		} else {
+			const keys = Object.keys(additionalLocations);
+			const firstKey = keys[0];
+			additionalArray = (firstKey !== undefined && additionalLocations[firstKey] !== undefined) ? additionalLocations[firstKey] : [];
+		}
+
+		for (const location of additionalArray) {
+			// Add only if not already present
+			if (!this.locationMap.has(location.postcode)) {
+				this.locationMap.set(location.postcode, {
+					city: location.city,
+					state: location.state,
+					ccaa: location.ccaa || location.state,
+				});
+			}
+		}
+
+		// Load unavailable postcodes data (postcodes-no-available.json)
+		const unavailablePostcodes = await importJSONFromFileOrDefault<{ postcode: string; city: string; state: string }[]>(this.unavailablePostcodesPath, []);
+
+		for (const location of unavailablePostcodes) {
+			// Add only if not already present
+			if (!this.locationMap.has(location.postcode)) {
+				this.locationMap.set(location.postcode, {
+					city: location.city,
+					state: location.state,
+					ccaa: location.state,
+				});
+			}
 		}
 	}
 
@@ -66,9 +114,7 @@ export class LocationEnricherService {
 				result.enhanced++;
 			} else {
 				result.notFound++;
-				if (result.notFoundPostcodes.length < 10) {
-					result.notFoundPostcodes.push(location.postcode);
-				}
+				result.notFoundPostcodes.push(location.postcode);
 			}
 		}
 

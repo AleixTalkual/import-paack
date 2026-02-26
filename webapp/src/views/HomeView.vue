@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useProcessFile } from '@/composables/useProcessFile';
 import FileUploader from '@/components/FileUploader.vue';
 import ResultsSummary from '@/components/ResultsSummary.vue';
@@ -14,6 +15,8 @@ const {
 	isSuccess,
 	summary,
 	files,
+	notFoundPostcodes,
+	blockedPostcodes,
 	setFile,
 	setDragging,
 	processFile,
@@ -21,6 +24,9 @@ const {
 	reset,
 	downloadFile,
 } = useProcessFile();
+
+const showErrorDetails = ref(false);
+const showBlockedPostcodes = ref(false);
 
 function handleProcess() {
 	processFile();
@@ -36,6 +42,10 @@ function handleReset() {
 
 function handleRetry() {
 	clearResult();
+}
+
+function toggleErrorDetails() {
+	showErrorDetails.value = !showErrorDetails.value;
 }
 </script>
 
@@ -103,31 +113,135 @@ function handleRetry() {
 					<p class="feature-desc">Totalmente compatible con el Excel estándar de nodos y zonas utilizado por el equipo.</p>
 				</div>
 			</div>
+
+			<!-- Blocked Postcodes Section -->
+			<div class="blocked-postcodes-section">
+				<button class="blocked-toggle" @click="showBlockedPostcodes = !showBlockedPostcodes">
+					<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+						<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+					</svg>
+					<span>Códigos postales bloqueados ({{ blockedPostcodes.length }})</span>
+					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ rotated: showBlockedPostcodes }">
+						<polyline points="6 9 12 15 18 9"></polyline>
+					</svg>
+				</button>
+				<div v-if="showBlockedPostcodes" class="blocked-table-container">
+					<table class="blocked-table">
+						<thead>
+							<tr>
+								<th>Código Postal</th>
+								<th>Ciudad</th>
+								<th>Provincia</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="pc in blockedPostcodes" :key="pc.postcode">
+								<td class="postcode-cell">{{ pc.postcode }}</td>
+								<td>{{ pc.city }}</td>
+								<td>{{ pc.state }}</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
 		</section>
 
 		<!-- Results Section -->
 		<section v-else class="results-section">
-			<template v-if="isSuccess && summary">
-				<ResultsSummary :summary="summary" />
-				<FileList
-					:files="files"
-					@download="handleDownload"
+			<!-- Console Container - Premium Unified Layout -->
+			<div class="console-container">
+				<template v-if="isSuccess && summary">
+					<ResultsSummary :summary="summary" />
+
+					<!-- Blocked Postcodes Section -->
+					<div class="blocked-postcodes-section">
+						<button class="blocked-toggle" @click="showBlockedPostcodes = !showBlockedPostcodes">
+							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+								<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+								<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+							</svg>
+							<span>Códigos postales bloqueados ({{ blockedPostcodes.length }})</span>
+							<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ rotated: showBlockedPostcodes }">
+								<polyline points="6 9 12 15 18 9"></polyline>
+							</svg>
+						</button>
+						<div v-if="showBlockedPostcodes" class="blocked-table-container">
+							<table class="blocked-table">
+								<thead>
+									<tr>
+										<th>Código Postal</th>
+										<th>Ciudad</th>
+										<th>Provincia</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr v-for="pc in blockedPostcodes" :key="pc.postcode">
+										<td class="postcode-cell">{{ pc.postcode }}</td>
+										<td>{{ pc.city }}</td>
+										<td>{{ pc.state }}</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					</div>
+
+					<!-- Not Found Postcodes Warning - Collapsible -->
+					<div v-if="notFoundPostcodes.length > 0" class="warning-banner">
+						<div class="warning-summary" @click="toggleErrorDetails">
+							<div class="warning-icon">
+								<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+									<circle cx="12" cy="12" r="10"></circle>
+									<line x1="12" y1="8" x2="12" y2="12"></line>
+									<line x1="12" y1="16" x2="12.01" y2="16"></line>
+								</svg>
+							</div>
+							<span class="warning-text">{{ notFoundPostcodes.length }} códigos postales no encontrados</span>
+							<button class="details-toggle">
+								{{ showErrorDetails ? 'Ocultar' : 'Ver detalles' }}
+								<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ rotated: showErrorDetails }">
+									<polyline points="6 9 12 15 18 9"></polyline>
+								</svg>
+							</button>
+						</div>
+						<div v-if="showErrorDetails" class="warning-details">
+							<p class="warning-desc">No se incluirán en el SQL:</p>
+							<div class="not-found-list">
+								<span v-for="postcode in notFoundPostcodes" :key="postcode" class="postcode-tag">
+									{{ postcode }}
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<FileList
+						:files="files"
+						@download="handleDownload"
+					/>
+				</template>
+
+				<ErrorMessage
+					v-else-if="result"
+					:message="result.error || 'Error desconocido'"
+					@retry="handleRetry"
 				/>
-			</template>
 
-			<ErrorMessage
-				v-else-if="result"
-				:message="result.error || 'Error desconocido'"
-				@retry="handleRetry"
-			/>
+				<!-- Primary Action Button -->
+				<button class="primary-action-btn" @click="handleReset">
+					<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<line x1="12" y1="5" x2="12" y2="19"></line>
+						<line x1="5" y1="12" x2="19" y2="12"></line>
+					</svg>
+					Comenzar nueva importación
+				</button>
 
-			<button class="new-file-btn" @click="handleReset">
-				<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-					<line x1="12" y1="5" x2="12" y2="19"></line>
-					<line x1="5" y1="12" x2="19" y2="12"></line>
-				</svg>
-				Procesar otro archivo
-			</button>
+				<!-- Footer -->
+				<div class="console-footer">
+					<span>Import Paack</span>
+					<span class="separator">·</span>
+					<span>Herramienta de operaciones</span>
+				</div>
+			</div>
 		</section>
 	</div>
 </template>
@@ -164,6 +278,84 @@ function handleRetry() {
 	max-width: 520px;
 	margin: 0 auto;
 	line-height: 1.5;
+}
+
+/* Blocked Postcodes Section */
+.blocked-postcodes-section {
+	margin-top: 1.5rem;
+	background: var(--glass-bg);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+	border: 1px solid var(--glass-border);
+	border-radius: var(--radius-lg);
+	overflow: hidden;
+}
+
+.blocked-toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	padding: 1rem 1.25rem;
+	background: none;
+	border: none;
+	color: var(--text-primary);
+	font-size: 0.95rem;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background var(--transition-fast);
+}
+
+.blocked-toggle:hover {
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.blocked-toggle svg:last-child {
+	margin-left: auto;
+	transition: transform var(--transition-fast);
+}
+
+.blocked-toggle svg:last-child.rotated {
+	transform: rotate(180deg);
+}
+
+.blocked-table-container {
+	border-top: 1px solid var(--glass-border);
+	max-height: 400px;
+	overflow-y: auto;
+}
+
+.blocked-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.85rem;
+}
+
+.blocked-table th {
+	text-align: left;
+	padding: 0.75rem 1.25rem;
+	background: rgba(0, 0, 0, 0.2);
+	color: var(--text-secondary);
+	font-weight: 600;
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.blocked-table td {
+	padding: 0.75rem 1.25rem;
+	border-top: 1px solid var(--glass-border);
+	color: var(--text-primary);
+}
+
+.blocked-table tr:hover td {
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.postcode-cell {
+	font-family: var(--font-mono);
+	color: var(--accent);
+	font-weight: 500;
 }
 
 /* Bento Grid */
@@ -229,45 +421,159 @@ function handleRetry() {
 	animation: slideUp 0.4s ease;
 }
 
-.results-section :deep(.results-summary) {
-	background: var(--glass-bg);
-	backdrop-filter: blur(var(--glass-blur));
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius-lg);
-	padding: 1.5rem;
-	margin-bottom: 1rem;
-}
-
-.results-section :deep(.file-list-container) {
-	background: var(--glass-bg);
-	backdrop-filter: blur(var(--glass-blur));
-	border: 1px solid var(--glass-border);
-	border-radius: var(--radius-lg);
+/* Console Container - Premium Unified Layout */
+.console-container {
+	background: var(--bg-console-surface);
+	border: 1px solid var(--glass-border-subtle);
+	border-radius: var(--radius-xl);
+	box-shadow: var(--shadow-lg), 0 0 80px rgba(0, 0, 0, 0.3);
 	padding: 1.5rem;
 }
 
-.new-file-btn {
+.console-container :deep(.results-summary) {
+	background: transparent;
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	margin-bottom: 1.5rem;
+}
+
+.console-container :deep(.file-list-container) {
+	background: transparent;
+	border: none;
+	border-top: 1px solid var(--glass-border-subtle);
+	border-radius: 0;
+	padding-top: 1.5rem;
+	margin-top: 1.5rem;
+}
+
+/* Not Found Warning - Minimal Banner */
+.warning-banner {
+	background: rgba(245, 158, 11, 0.08);
+	border: 1px solid rgba(245, 158, 11, 0.2);
+	border-radius: var(--radius-md);
+	overflow: hidden;
+	margin-top: 1rem;
+}
+
+.warning-summary {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.875rem 1rem;
+	cursor: pointer;
+	transition: background var(--transition-fast);
+}
+
+.warning-summary:hover {
+	background: rgba(245, 158, 11, 0.1);
+}
+
+.warning-icon {
+	display: flex;
+	color: var(--warning);
+	flex-shrink: 0;
+}
+
+.warning-text {
+	flex: 1;
+	color: var(--warning);
+	font-size: 0.9rem;
+	font-weight: 500;
+}
+
+.details-toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	background: none;
+	border: none;
+	color: var(--text-secondary);
+	font-size: 0.8rem;
+	cursor: pointer;
+	transition: color var(--transition-fast);
+}
+
+.details-toggle:hover {
+	color: var(--text-primary);
+}
+
+.details-toggle svg {
+	transition: transform var(--transition-fast);
+}
+
+.details-toggle svg.rotated {
+	transform: rotate(180deg);
+}
+
+.warning-details {
+	padding: 0 1rem 1rem 1rem;
+	animation: slideDown 0.2s ease;
+}
+
+.warning-desc {
+	color: var(--text-muted);
+	font-size: 0.8rem;
+	margin-bottom: 0.75rem;
+}
+
+.not-found-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	max-height: 120px;
+	overflow-y: auto;
+}
+
+.postcode-tag {
+	background: rgba(245, 158, 11, 0.12);
+	color: #fbbf24;
+	padding: 0.25rem 0.5rem;
+	border-radius: var(--radius-sm);
+	font-size: 0.75rem;
+	font-family: var(--font-mono);
+}
+
+.primary-action-btn {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: 0.5rem;
 	width: 100%;
-	padding: 0.875rem;
-	background: var(--bg-tertiary);
-	color: var(--text-primary);
-	border: 1px solid var(--glass-border);
+	padding: 1rem 1.5rem;
+	background: var(--accent);
+	color: white;
+	border: none;
 	border-radius: var(--radius-md);
-	font-size: 0.95rem;
-	font-weight: 500;
+	font-size: 1rem;
+	font-weight: 600;
 	cursor: pointer;
 	transition: all var(--transition-fast);
-	margin-top: 1rem;
+	margin-top: 1.5rem;
 }
 
-.new-file-btn:hover {
-	background: var(--bg-elevated);
-	border-color: var(--accent);
-	color: var(--accent);
+.primary-action-btn:hover {
+	background: var(--accent-hover);
+}
+
+.primary-action-btn:active {
+	transform: scale(0.98);
+}
+
+.console-footer {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	margin-top: 1.5rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid var(--glass-border-subtle);
+	color: var(--text-muted);
+	font-size: 0.75rem;
+}
+
+.console-footer .separator {
+	opacity: 0.5;
 }
 
 @keyframes fadeIn {

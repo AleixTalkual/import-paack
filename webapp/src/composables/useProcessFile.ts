@@ -1,6 +1,6 @@
-import { type ComputedRef, computed, type Ref, ref } from 'vue';
+import { type ComputedRef, computed, onMounted, type Ref, ref } from 'vue';
 import { apiService } from '@/services/api';
-import type { ProcessData, ProcessResult, SqlFile } from '@/types';
+import type { BlockedPostcode, ProcessData, ProcessResult, SqlFile } from '@/types';
 
 export interface UseProcessFileReturn {
 	// State
@@ -8,6 +8,7 @@ export interface UseProcessFileReturn {
 	isDragging: Ref<boolean>;
 	isLoading: Ref<boolean>;
 	result: Ref<ProcessResult | null>;
+	blockedPostcodes: Ref<BlockedPostcode[]>;
 
 	// Computed
 	hasFile: ComputedRef<boolean>;
@@ -16,6 +17,7 @@ export interface UseProcessFileReturn {
 	processData: ComputedRef<ProcessData | undefined>;
 	summary: ComputedRef<ProcessData['summary'] | undefined>;
 	files: ComputedRef<SqlFile[]>;
+	notFoundPostcodes: ComputedRef<string[]>;
 
 	// Methods
 	setFile: (newFile: File | null) => void;
@@ -31,6 +33,16 @@ export function useProcessFile(): UseProcessFileReturn {
 	const isDragging = ref(false);
 	const isLoading = ref(false);
 	const result = ref<ProcessResult | null>(null);
+	const blockedPostcodes = ref<BlockedPostcode[]>([]);
+
+	// Load blocked postcodes on mount
+	onMounted(async () => {
+		try {
+			blockedPostcodes.value = await apiService.getBlockedPostcodes();
+		} catch {
+			blockedPostcodes.value = [];
+		}
+	});
 
 	// Computed properties
 	const hasFile = computed(() => file.value !== null);
@@ -41,6 +53,7 @@ export function useProcessFile(): UseProcessFileReturn {
 	const processData = computed(() => result.value?.data);
 	const summary = computed(() => processData.value?.summary);
 	const files = computed(() => processData.value?.files ?? []);
+	const notFoundPostcodes = computed(() => processData.value?.notFoundPostcodes ?? []);
 
 	// Methods
 	const setFile = (newFile: File | null) => {
@@ -95,6 +108,7 @@ export function useProcessFile(): UseProcessFileReturn {
 		isDragging,
 		isLoading,
 		result,
+		blockedPostcodes,
 
 		// Computed
 		hasFile,
@@ -103,6 +117,7 @@ export function useProcessFile(): UseProcessFileReturn {
 		processData,
 		summary,
 		files,
+		notFoundPostcodes,
 
 		// Methods
 		setFile,

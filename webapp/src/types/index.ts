@@ -20,6 +20,7 @@ export interface Summary {
 export interface ProcessData {
 	summary: Summary;
 	files: SqlFile[];
+	notFoundPostcodes: string[];
 }
 
 export interface ProcessResult {
@@ -31,4 +32,11 @@ export interface ProcessResult {
 export interface FileState {
 	file: File | null;
 	isDragging: boolean;
+}
+
+export interface BlockedPostcode {
+	postcode: string;
+	city: string;
+	state: string;
+	ccaa?: string;
 }

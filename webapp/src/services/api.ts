@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
-import type { ProcessResult } from '@/types';
+import type { ProcessResult, BlockedPostcode } from '@/types';
 
 const API_BASE_URL = 'http://localhost:4100/api';
 
@@ -33,6 +33,11 @@ export class ApiService {
 		});
 
 		return response.data;
+	}
+
+	async getBlockedPostcodes(): Promise<BlockedPostcode[]> {
+		const response = await this.client.get<{ success: boolean; data: BlockedPostcode[] }>('/blocked-postcodes');
+		return response.data.data;
 	}
 }
 

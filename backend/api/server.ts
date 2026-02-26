@@ -10,9 +10,9 @@ import type { BlockedCoverage, CoverageDiff } from '../src/types';
 // Configuration - absolute paths to data directory
 const PROJECT_ROOT = '/home/aleix/projects/import-paack';
 const CONFIG = {
-	correosDataPath: `${PROJECT_ROOT}/data/correos/all-locations-correos.json`,
-	balearesDataPath: `${PROJECT_ROOT}/data/correos/baleares.json`,
+	correosDataPath: `${PROJECT_ROOT}/data/all-locations.json`,
 	currentCoverageFile: `${PROJECT_ROOT}/data/coverage-paack/current-coverage.json`,
+	blockedPostcodesFile: `${PROJECT_ROOT}/data/postcodes-no-available.json`,
 };
 
 /**
@@ -32,16 +32,14 @@ async function processExcel(buffer: ArrayBuffer): Promise<{
 			name: string;
 			content: string;
 		}[];
+		notFoundPostcodes: string[];
 	};
 	error?: string;
 }> {
 	try {
 		// Initialize services
 		const excelReader = new ExcelReaderService();
-		const locationEnricher = new LocationEnricherService(
-			CONFIG.correosDataPath,
-			CONFIG.balearesDataPath
-		);
+		const locationEnricher = new LocationEnricherService(CONFIG.correosDataPath);
 		const sqlGenerator = new SQLGenerator('paack');
 
 		// Read Excel from buffer
@@ -62,13 +60,13 @@ async function processExcel(buffer: ArrayBuffer): Promise<{
 		}
 
 		// Enrich with location data
-		await locationEnricher.enrich(locations);
+		const enrichmentResult = await locationEnricher.enrich(locations);
 
 		// Analyze differences
 		const analysisService = new CoverageAnalysisService([]);
 		const diff = analysisService.analyze(currentLocations, locations);
 
-		// Generate SQL files
+		// Generate SQL files (excluding unknown postcodes - they go to notFoundPostcodes list)
 		const files = [
 			{
 				name: 'remove-locations.sql',
@@ -77,10 +75,6 @@ async function processExcel(buffer: ArrayBuffer): Promise<{
 			{
 				name: 'add-locations.sql',
 				content: sqlGenerator.generateInsert(diff.toAdd),
-			},
-			{
-				name: 'new-locations.sql',
-				content: sqlGenerator.generateInsertUnknown(diff.toAdd),
 			},
 			{
 				name: 'update-locations.sql',
@@ -106,6 +100,7 @@ async function processExcel(buffer: ArrayBuffer): Promise<{
 					toUpdate: diff.toUpdate.length,
 				},
 				files: nonEmptyFiles,
+				notFoundPostcodes: enrichmentResult.notFoundPostcodes,
 			},
 		};
 	} catch (error) {
@@ -168,6 +163,23 @@ const server = Bun.serve({
 		// GET /api/health - Health check
 		if (url.pathname === '/api/health' && req.method === 'GET') {
 			return Response.json({ status: 'ok' }, { headers: corsHeaders });
+		}
+
+		// GET /api/blocked-postcodes - Get blocked postcodes
+		if (url.pathname === '/api/blocked-postcodes' && req.method === 'GET') {
+			try {
+				const fs = await import('fs');
+				if (!fs.existsSync(CONFIG.blockedPostcodesFile)) {
+					return Response.json({ success: true, data: [] }, { headers: corsHeaders });
+				}
+				const data = JSON.parse(fs.readFileSync(CONFIG.blockedPostcodesFile, 'utf-8'));
+				return Response.json({ success: true, data }, { headers: corsHeaders });
+			} catch (error) {
+				return Response.json(
+					{ success: false, error: 'Failed to load blocked postcodes' },
+					{ status: 500, headers: corsHeaders }
+				);
+			}
 		}
 
 		// 404
