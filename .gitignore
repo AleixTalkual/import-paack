@@ -1,6 +1,14 @@
 # dependencies (bun install)
 node_modules
 
+.~* (temporary files created by editors)
+*.swp
+*.swo
+*.tmp
+*.temp
+*.bak
+*.log
+
 # output
 out
 dist
